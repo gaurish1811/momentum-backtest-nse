@@ -22,7 +22,7 @@ def annual_vol(returns: pd.Series, periods: int = 12) -> float:
 
 
 def sharpe_ratio(returns: pd.Series, rf_annual: float = 0.065, periods: int = 12) -> float:
-    """Annualised Sharpe; default risk-free ~ Indian 91-day T-bill yield."""
+    # rf ~ 91 day T-bill
     if len(returns) < 2:
         return float("nan")
     excess = returns - rf_annual / periods

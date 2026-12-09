@@ -1,13 +1,4 @@
-"""Vectorised monthly-rebalanced cross-sectional momentum backtest.
-
-Signal: 12-1 month momentum = return from t-12 months to t-1 month.
-The most recent month is skipped because short-term returns tend to reverse.
-On each month-end rebalance the top N stocks by momentum are held equally
-weighted for the next month.
-
-Look-ahead bias is avoided because the signal at month-end t uses prices up
-to t only, and the portfolio chosen at t earns returns from t to t+1.
-"""
+"""Monthly momentum backtest (12-1 signal, top-N equal weight)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -61,11 +52,10 @@ def run_backtest(daily_prices: pd.DataFrame, cfg: Config,
     signal = momentum_signal(monthly, cfg)
     weights = build_weights(signal, monthly, cfg, constituents)
 
-    fwd_returns = monthly.pct_change().shift(-1)          # return over the next month
+    fwd_returns = monthly.pct_change().shift(-1)  # next month return
     gross = (weights * fwd_returns.fillna(0.0)).sum(axis=1)
 
-    # Turnover: sum of absolute weight changes. Weights drift between
-    # rebalances; we approximate drift-free (standard for monthly backtests).
+    # turnover = total weight changed at rebalance (ignoring drift)
     turnover = weights.diff().abs().sum(axis=1)
     turnover.iloc[0] = weights.iloc[0].abs().sum()
     cost_rate = (cfg.cost_bps + cfg.slippage_bps) / 10_000
@@ -78,7 +68,7 @@ def run_backtest(daily_prices: pd.DataFrame, cfg: Config,
         "cost": costs,
     })
     out["net_return"] = out["gross_return"] - out["cost"]
-    out = out[invested].iloc[:-1]                          # last month has no forward return
+    out = out[invested].iloc[:-1]  # last month has no next-month return
     out.index.name = "rebalance_date"
     return out
 
@@ -90,8 +80,7 @@ def holdings(weights: pd.DataFrame) -> dict[pd.Timestamp, list[str]]:
 def walk_forward(daily_prices: pd.DataFrame, cfg_grid: list[Config],
                  train_years: int = 3, test_years: int = 1,
                  constituents: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Pick the best config on each training window (by Sharpe) and
-    apply it to the following test window. Returns stitched test returns."""
+    """Choose best config (by Sharpe) on each train window, test on the next window."""
     from .metrics import sharpe_ratio
 
     results = {i: run_backtest(daily_prices, c, constituents)["net_return"]

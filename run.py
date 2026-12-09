@@ -20,7 +20,6 @@ OUT = Path("results")
 
 
 def regime_table(strategy: pd.Series, bench: pd.Series) -> pd.DataFrame:
-    """Calendar-year returns: shows how momentum behaves in different markets."""
     df = pd.DataFrame({"strategy": strategy, "nifty50": bench}).dropna()
     yearly = (1 + df).groupby(df.index.year).prod() - 1
     yearly["excess"] = yearly["strategy"] - yearly["nifty50"]
@@ -66,7 +65,7 @@ def main() -> None:
     years.to_csv(OUT / "yearly_returns.csv")
     bt.to_csv(OUT / "monthly_returns.csv")
 
-    # Walk-forward: choose lookback/top-N on 3 years, test on the next year
+    # walk forward over a small grid
     grid = [Config(lookback_months=lb, top_n=n, cost_bps=args.cost_bps)
             for lb in (6, 9, 12) for n in (10, 20, 30)]
     wf = walk_forward(prices, grid, constituents=constituents)

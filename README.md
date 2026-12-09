@@ -1,54 +1,52 @@
-# Momentum Strategy Backtest on NSE Equities
+# momentum-backtest-nse
 
-A systematic **12-1 month cross-sectional momentum** strategy on Nifty 500 stocks, rebalanced monthly into the top 20 names, with transaction costs, slippage and walk-forward testing. Benchmarked against the Nifty 50.
+Backtesting a simple momentum strategy on Indian stocks (Nifty 500).
 
-## Strategy
+I wanted to check if the classic "buy past winners" idea actually works on NSE stocks once you include costs, or if it only looks good on paper. Every month-end the script ranks stocks by their return over the last 12 months (skipping the most recent month, since short-term returns tend to reverse), buys the top 20 equally, and holds them for a month.
 
-| Item | Choice | Why |
-| --- | --- | --- |
-| Signal | Return from t-12 to t-1 months | Classic Jegadeesh–Titman momentum; skipping the last month avoids short-term reversal |
-| Universe | Nifty 500 (optionally point-in-time members) | Liquid Indian large/mid/small caps |
-| Portfolio | Top 20 by signal, equal weight | Simple, diversified |
-| Rebalance | Month-end | Balances signal freshness and turnover |
-| Filters | ≥ 13 months of history, price ≥ ₹20 | Avoid new listings and penny stocks |
-| Costs | 30 bps per side + 10 bps slippage | Brokerage, STT, impact |
+## What it does
 
-## Avoiding common backtest mistakes
+- downloads daily prices from Yahoo Finance (`.NS` tickers) and caches them
+- 12-1 momentum signal, top 20 stocks, monthly rebalance
+- removes stocks with less than 13 months of history or price under ₹20
+- charges 30 bps per side + 10 bps slippage on turnover
+- compares against Nifty 50: CAGR, volatility, Sharpe, Sortino, max drawdown, Calmar, hit rate, turnover
+- year-by-year returns so you can see bad years (2020, 2022 etc.) and not just the average
+- walk-forward test: picks lookback (6/9/12 months) and number of stocks (10/20/30) on 3 years of data, then tests on the next year it hasn't seen
 
-- **Look-ahead bias:** the signal at month-end *t* uses prices up to *t*; the portfolio earns returns from *t* to *t+1*.
-- **Survivorship bias:** pass `--constituents` with a point-in-time membership file (`date,symbol`) so the strategy can only buy stocks that were in the index at that time. Without it the script prints a warning.
-- **Overfitting:** parameters (lookback 6/9/12, top-N 10/20/30) are chosen by walk-forward: best Sharpe on 3 years, applied to the next unseen year.
-- **Costs:** results are reported both gross and net of costs, with average turnover.
+## Things I was careful about
 
-## Metrics
+**Look-ahead bias**: the signal on a month-end only uses prices up to that day, and returns are measured from the next month.
 
-CAGR, annual volatility, Sharpe and Sortino (risk-free 6.5%), maximum drawdown, Calmar, hit rate, turnover, and calendar-year returns vs the Nifty 50 to show behaviour across market regimes (e.g. 2020 crash, 2021 rally).
+**Survivorship bias**: if you only use today's Nifty 500 list, you're ignoring companies that dropped out (often the ones that crashed), which makes results look better than they would have been. The script takes an optional `--constituents` file (date, symbol) with historical index members. Without it, it prints a warning.
 
-## Run
+**Overfitting**: that's why there's a walk-forward test instead of just picking the best parameters on the full period.
 
-```bash
+## Running it
+
+```
 pip install -r requirements.txt
-# download ind_nifty500list.csv from niftyindices.com and save as data/nifty500.csv
 python run.py --universe data/nifty500.csv --start 2014-01-01
 ```
 
-Outputs in `results/`: `summary.csv`, `monthly_returns.csv`, `yearly_returns.csv`, `walk_forward.csv`, `equity_curve.png`.
+Get the Nifty 500 list (`ind_nifty500list.csv`) from niftyindices.com and save it as `data/nifty500.csv`. There's a 5-stock sample file in `data/` just to test that things run.
+
+Results get saved in `results/`: summary table, monthly and yearly returns, walk-forward returns and the equity curve plot.
 
 ## Results
 
-_Run the backtest and paste the summary table and equity curve here._
+(adding these after the full run)
 
-## Limitations
+## Known issues / TODO
 
-- Yahoo Finance data can have gaps and adjustment errors for some NSE stocks.
-- Weight drift between rebalances is ignored (standard simplification).
-- No position or liquidity limits; real capacity is lower for small caps.
+- yfinance data has gaps for some smaller stocks
+- weights are reset to equal every month, drift in between is ignored
+- no liquidity filter yet, so some small caps would be hard to actually trade in size
+- want to try a volatility-adjusted momentum signal next
 
-## Project structure
+## Files
 
-```
-src/data.py       price download, caching, universe and point-in-time members
-src/backtest.py   signal, portfolio construction, costs, walk-forward
-src/metrics.py    CAGR, Sharpe, Sortino, drawdown, Calmar
-run.py            end-to-end run, tables and charts
-```
+- `src/data.py` – downloading/caching prices, universe and historical members
+- `src/backtest.py` – signal, portfolio, costs, walk-forward
+- `src/metrics.py` – performance numbers
+- `run.py` – runs everything and makes the plots
